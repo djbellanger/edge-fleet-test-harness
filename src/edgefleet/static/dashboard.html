@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet Dashboard</title>
+<style>
+  :root { --bg: #f6f8fa; --card: #fff; --ink: #1b1f24; --muted: #57606a; --ok: #1a7f37; --bad: #cf222e; --unk: #8c959f; --edge: #d0d7de; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 20px; background: var(--card); border-bottom: 1px solid var(--edge); }
+  h1 { margin: 0; font-size: 22px; }
+  main { padding: 20px; display: grid; gap: 20px; max-width: 1100px; margin: 0 auto; }
+  button { font: inherit; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); cursor: pointer; }
+  button.primary { background: #0969da; color: #fff; border-color: #0969da; }
+  .unit { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; }
+  .unit-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .unit-head h2 { margin: 0; font-size: 17px; }
+  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .device { border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; }
+  .device .name { font-weight: 600; }
+  .device .meta { color: var(--muted); font-size: 13px; }
+  .status { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; color: #fff; }
+  .status.online { background: var(--ok); }
+  .status.offline { background: var(--bad); }
+  .status.unknown { background: var(--unk); }
+  #alerts { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; }
+  #alerts h2 { margin: 0 0 8px; font-size: 17px; }
+  #alert-list { margin: 0; padding-left: 20px; }
+  #alert-list li { color: var(--bad); }
+  #no-alerts { color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fleet Dashboard</h1>
+  <button class="primary" data-testid="poll-button" id="poll">Poll devices</button>
+</header>
+<main>
+  <section id="alerts" aria-live="polite">
+    <h2>Open alerts (<span data-testid="alert-count">0</span>)</h2>
+    <ul id="alert-list" data-testid="alert-list"></ul>
+    <p id="no-alerts" data-testid="no-alerts">No open alerts.</p>
+  </section>
+  <div id="units" data-testid="units"></div>
+</main>
+<script>
+  // A deliberately small dashboard: plain JavaScript that calls the same REST API the tests use.
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function api(path, method = "GET") {
+    const res = await fetch(path, { method });
+    if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status}`);
+    return res.json();
+  }
+
+  function renderDevices(devices) {
+    const units = {};
+    devices.forEach((d) => (units[d.unit] ??= []).push(d));
+    document.getElementById("units").innerHTML = Object.entries(units).map(([unit, list]) => `
+      <section class="unit" data-testid="unit" data-unit="${esc(unit)}">
+        <div class="unit-head">
+          <h2>${esc(unit)}</h2>
+          <div>
+            <button data-action="outage" data-unit="${esc(unit)}">Simulate outage</button>
+            <button data-action="recover" data-unit="${esc(unit)}">Recover</button>
+          </div>
+        </div>
+        <div class="devices">${list.map((d) => `
+          <div class="device" data-testid="device" data-device-id="${esc(d.id)}">
+            <div class="name">${esc(d.name)}</div>
+            <div class="meta">${esc(d.type.replace("_", " "))}</div>
+            <span class="status ${esc(d.status)}" data-testid="status">${esc(d.status)}</span>
+          </div>`).join("")}
+        </div>
+      </section>`).join("");
+  }
+
+  function renderAlerts(alerts) {
+    document.querySelector('[data-testid="alert-count"]').textContent = alerts.length;
+    document.getElementById("alert-list").innerHTML = alerts
+      .map((a) => `<li data-testid="alert">${esc(a.device_id)}: ${esc(a.kind.replace("_", " "))}</li>`).join("");
+    document.getElementById("no-alerts").hidden = alerts.length > 0;
+  }
+
+  async function refresh() {
+    const [devices, alerts] = await Promise.all([api("/devices"), api("/alerts")]);
+    renderDevices(devices);
+    renderAlerts(alerts);
+  }
+
+  document.getElementById("poll").addEventListener("click", async () => {
+    await api("/fleet/poll", "POST");
+    await refresh();
+  });
+
+  document.getElementById("units").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    await api(`/sim/units/${encodeURIComponent(btn.dataset.unit)}/${btn.dataset.action}`, "POST");
+    await refresh();
+  });
+
+  refresh();
+</script>
+</body>
+</html>

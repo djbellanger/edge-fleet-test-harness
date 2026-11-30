@@ -18,13 +18,19 @@ dev = [
     "pytest>=8",
     "httpx>=0.27",
 ]
+ui = [
+    "pytest-playwright>=0.5",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-edgefleet = ["data/*.json"]
+edgefleet = ["data/*.json", "static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "ui: browser tests with Playwright (need: pip install -e \".[dev,ui]\" and playwright install chromium)",
+]

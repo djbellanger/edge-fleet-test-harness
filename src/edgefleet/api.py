@@ -1,12 +1,16 @@
 """The mock REST API. A thin layer: it only translates HTTP to FleetService calls.
 
 Run it with:  uvicorn edgefleet.api:app --reload
-Then open http://127.0.0.1:8000/docs for interactive API docs.
+Then open http://127.0.0.1:8000 for the dashboard,
+or http://127.0.0.1:8000/docs for interactive API docs.
 """
 
 from __future__ import annotations
 
+from importlib import resources
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from edgefleet import __version__
@@ -35,6 +39,13 @@ def create_app(fleet: FleetService) -> FastAPI:
 
     def _sim_driver() -> SimulatedDriver:
         return fleet.drivers["simulated"]  # type: ignore[return-value]
+
+    # ---- dashboard ---------------------------------------------------
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def dashboard() -> str:
+        """A small web page over this same API, used by the Playwright UI tests."""
+        return resources.files("edgefleet").joinpath("static/dashboard.html").read_text("utf-8")
 
     # ---- service health --------------------------------------------
 
