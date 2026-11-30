@@ -1,0 +1,491 @@
+{
+  "info": {
+    "name": "edgefleet API",
+    "description": "API checks for the simulated hospital device fleet. Run in order: later requests depend on earlier ones.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"service reports ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List devices",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test(\"sample fleet has at least 8 devices\", () => pm.expect(d.length).to.be.at.least(8));",
+              "pm.test(\"every device has id, type and status\", () => d.forEach(x => pm.expect(x).to.include.keys(\"id\", \"type\", \"status\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown device returns 404",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/devices/does-not-exist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices",
+            "does-not-exist"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add a device",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{newId}}\",\n  \"name\": \"Postman Test Monitor\",\n  \"type\": \"patient_monitor\",\n  \"unit\": \"Postman Lab\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A unique id per run, so the collection can run again against the same server.",
+              "pm.collectionVariables.set(\"newId\", \"pm-\" + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"defaults to the simulated driver\", () => pm.expect(pm.response.json().driver).to.eql(\"simulated\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate device returns 409",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{newId}}\",\n  \"name\": \"Duplicate\",\n  \"type\": \"patient_monitor\",\n  \"unit\": \"Postman Lab\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown device type returns 422",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"bad-type-01\",\n  \"name\": \"Toaster\",\n  \"type\": \"toaster\",\n  \"unit\": \"Lab\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Non-simulated driver returns 422",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"real-01\",\n  \"name\": \"Real Device\",\n  \"type\": \"bed_sensor\",\n  \"unit\": \"Lab\",\n  \"driver\": \"hl7\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"only the simulated driver is accepted for now\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drain a pump battery to 12%",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/sim/devices/pump-icu-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sim",
+            "devices",
+            "pump-icu-01"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"battery_pct\": 12\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Poll raises a low battery alert",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/fleet/poll",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fleet",
+            "poll"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "const lowFor = (id) => pm.response.json().filter(a => a.device_id === id && a.kind === \"low_battery\");",
+              "pm.test(\"one low battery alert for the pump\", () => pm.expect(lowFor(\"pump-icu-01\").length).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Polling again does not duplicate the alert",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/fleet/poll",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fleet",
+            "poll"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const lowFor = (id) => pm.response.json().filter(a => a.device_id === id && a.kind === \"low_battery\");",
+              "pm.test(\"still exactly one alert (no alarm flood)\", () => pm.expect(lowFor(\"pump-icu-01\").length).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recharge the pump to 100%",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/sim/devices/pump-icu-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sim",
+            "devices",
+            "pump-icu-01"
+          ]
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"battery_pct\": 100\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Poll clears the alert",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/fleet/poll",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fleet",
+            "poll"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const lowFor = (id) => pm.response.json().filter(a => a.device_id === id && a.kind === \"low_battery\");",
+              "pm.test(\"low battery alert resolved\", () => pm.expect(lowFor(\"pump-icu-01\").length).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "FHIR view has Device shape",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/devices/mon-icu-01/fhir",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices",
+            "mon-icu-01",
+            "fhir"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const f = pm.response.json();",
+              "pm.test(\"resourceType is Device\", () => pm.expect(f.resourceType).to.eql(\"Device\"));",
+              "pm.test(\"location is the ICU\", () => pm.expect(f.location.display).to.eql(\"ICU\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Outage on unknown unit returns 404",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/sim/units/Basement/outage",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sim",
+            "units",
+            "Basement",
+            "outage"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "newId",
+      "value": ""
+    }
+  ]
+}
