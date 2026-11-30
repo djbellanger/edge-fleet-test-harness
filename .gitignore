@@ -22,3 +22,6 @@ my_home.yaml
 .vscode/
 .idea/
 .DS_Store
+
+# Java build output
+java-tests/target/
