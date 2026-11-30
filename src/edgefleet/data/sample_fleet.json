@@ -1,0 +1,10 @@
+[
+  {"id": "mon-4w-01", "name": "Bed 1 Monitor", "type": "patient_monitor", "unit": "4 West"},
+  {"id": "mon-4w-02", "name": "Bed 2 Monitor", "type": "patient_monitor", "unit": "4 West"},
+  {"id": "pump-4w-01", "name": "Bed 1 Infusion Pump", "type": "infusion_pump", "unit": "4 West"},
+  {"id": "call-4w-01", "name": "4 West Nurse Call", "type": "nurse_call", "unit": "4 West"},
+  {"id": "mon-icu-01", "name": "ICU Bay 1 Monitor", "type": "patient_monitor", "unit": "ICU"},
+  {"id": "pump-icu-01", "name": "ICU Bay 1 Infusion Pump", "type": "infusion_pump", "unit": "ICU"},
+  {"id": "bed-icu-01", "name": "ICU Bay 1 Bed Sensor", "type": "bed_sensor", "unit": "ICU"},
+  {"id": "call-icu-01", "name": "ICU Nurse Call", "type": "nurse_call", "unit": "ICU"}
+]
