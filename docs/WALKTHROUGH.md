@@ -8,8 +8,9 @@ questions an interviewer is likely to ask.
 "It's a test harness for a simulated fleet of hospital devices. A mock REST API
 tracks device check-ins, decides what's online, and raises alerts for outages,
 low battery and weak signal. The pytest suite tests all of that, including exact
-boundaries, a full unit outage and recovery, and alert deduplication. CI runs it
-on three Python versions on every push. It mirrors the edge hardware fleet work
+boundaries, a full unit outage and recovery, and alert deduplication. Playwright
+tests drive a small dashboard in a real browser. CI runs it all on three Python
+versions on every push. It mirrors the edge hardware fleet work
 I do day to day, moved into healthcare with fictional data."
 
 ## Source files (`src/edgefleet/`)
@@ -69,6 +70,12 @@ A thin FastAPI layer. `create_app(fleet)` takes the fleet as a parameter
 | `POST /sim/devices/{id}` | Change a simulated device (reachable, battery, signal) |
 | `POST /sim/units/{unit}/outage` and `/recover` | Cut or restore a whole unit |
 
+### `static/dashboard.html`
+A small page served at `/`. Plain JavaScript that calls the same API, groups
+devices by unit, shows status badges and alerts, and has Poll, Simulate outage and
+Recover buttons. Elements carry `data-testid` attributes as stable test hooks, and
+every value is HTML-escaped before display.
+
 ## Tests (`tests/`)
 
 - `conftest.py`: fixtures. `FakeClock` with `advance(seconds)`. Each test gets a
@@ -86,10 +93,14 @@ A thin FastAPI layer. `create_app(fleet)` takes the fleet as a parameter
 - `test_privacy.py`: local-only storage, restart persistence, and a test that
   blocks all outbound sockets and runs the app anyway.
 - `test_drivers.py`: proves a different driver can plug into the port.
+- `ui/test_dashboard.py`: 5 Playwright browser tests of the dashboard, including
+  an XSS security check. `ui/conftest.py` starts the real server per test. See
+  `docs/PLAYWRIGHT.md`.
 
 ## CI (`.github/workflows/tests.yml`)
-Runs on every push and pull request, across Python 3.11, 3.12 and 3.13, and
-uploads JUnit XML results as artifacts.
+Runs on every push and pull request, across Python 3.11, 3.12 and 3.13. Installs
+Chromium for Playwright, and uploads JUnit XML results plus screenshots and traces
+from any failed browser test.
 
 ## Proving the tests work
 Two bugs were injected on purpose before the first push:
@@ -103,7 +114,7 @@ fails when the code is wrong.
 ## Likely interview questions
 
 **Why a fake clock instead of `time.sleep`?** Sleeping makes tests slow and flaky.
-Injecting the clock makes time deterministic. The suite runs in under a second.
+Injecting the clock makes time deterministic. The 48 API tests run in under a second.
 
 **Why test at the exact boundary?** Off-by-one errors live at boundaries. Testing
 59, 60 and 61 catches them; testing 10 and 1000 does not.
@@ -115,8 +126,8 @@ HTTP, and the API can't hide business rules. It also keeps the API file small.
 register it in `default_drivers()`, widen `DriverName`, and update the test that
 locks drivers to simulated. Then add contract tests that run against both drivers.
 
-**What would you add next?** Playwright UI tests for a dashboard, data delivery
-rate checks, and contract tests shared by every driver.
+**What would you add next?** Cross-browser Playwright runs with network mocking,
+data delivery rate checks, and contract tests shared by every driver.
 
 **How did you use AI?** As a pair programmer. I set the scope, design and test
 strategy, reviewed every file, and verified the tests catch real bugs.

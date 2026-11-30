@@ -3,8 +3,9 @@
 [![tests](https://github.com/djbellanger/edge-fleet-test-harness/actions/workflows/tests.yml/badge.svg)](https://github.com/djbellanger/edge-fleet-test-harness/actions/workflows/tests.yml)
 
 A test automation harness for a **simulated fleet of hospital devices**: patient monitors,
-infusion pumps, nurse call stations and bed sensors. It includes a mock REST API, a pytest
-suite that tests device health end to end, and CI that runs on every push.
+infusion pumps, nurse call stations and bed sensors. It includes a mock REST API, a small
+web dashboard, a pytest suite (API tests plus Playwright browser tests), and CI that runs
+on every push.
 
 Everything here is **fictional**. The system tracks the health of devices, never of patients,
 and holds no patient data of any kind.
@@ -20,10 +21,13 @@ and holds no patient data of any kind.
 | API contract | Status codes (201, 404, 409, 422), input validation, and a FHIR-shaped device view. |
 | Privacy | User devices are stored only locally, survive a restart, and the app works with all outbound network blocked. |
 | Driver port | Any class implementing `DeviceDriver` can replace the simulator without changing the fleet logic. |
+| Dashboard (Playwright) | In a real browser: devices load, polling updates badges, an outage shows alerts, recovery clears them, and HTML in a device name is never executed. |
 
 ## Design
 
 ```
+dashboard.html    small web page served at /, calls the same API
+    |
 HTTP request
     |
 api.py            thin FastAPI layer, translates HTTP to service calls
@@ -41,7 +45,7 @@ Key decisions:
   integration (for example HL7 or FHIR) would be a new driver class, with no change to the
   API or tests. Today the API only accepts `"simulated"`, and a test locks that in.
 - **Injectable clock.** The fleet takes a clock function, so tests move time forward instantly
-  instead of sleeping. The whole suite runs in under a second.
+  instead of sleeping. The 48 API tests run in under a second.
 - **Business logic separate from HTTP.** `fleet.py` has no web code, so it can be tested
   directly or through the API.
 - **Alert deduplication.** At most one open alert per device and problem type.
@@ -54,11 +58,23 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-pytest -v                        # run the test suite
-uvicorn edgefleet.api:app        # start the API
+pytest -v                        # run the API test suite
+uvicorn edgefleet.api:app        # start the app
 ```
 
-Then open http://127.0.0.1:8000/docs for interactive API docs.
+Then open http://127.0.0.1:8000 for the dashboard, or http://127.0.0.1:8000/docs for
+interactive API docs.
+
+### Browser tests (Playwright)
+
+```bash
+pip install -e ".[dev,ui]"
+playwright install chromium      # one time
+pytest tests/ui                  # add --headed --slowmo 500 to watch it run
+```
+
+Without the `ui` extras, the browser tests are skipped automatically.
+See [docs/PLAYWRIGHT.md](docs/PLAYWRIGHT.md) for how they work.
 
 ### Try a scenario
 
@@ -88,7 +104,7 @@ different folder.
 
 ## Roadmap
 
-- Playwright UI tests for a small fleet dashboard
+- Cross-browser runs (Firefox and WebKit) and network mocking in the UI tests
 - Data delivery rate checks (percent of expected readings received)
 - A real driver behind the existing `DeviceDriver` port
 
