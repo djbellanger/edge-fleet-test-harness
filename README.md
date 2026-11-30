@@ -4,8 +4,8 @@
 
 A test automation harness for a **simulated fleet of hospital devices**: patient monitors,
 infusion pumps, nurse call stations and bed sensors. It includes a mock REST API, a small
-web dashboard, a pytest suite (API tests plus Playwright browser tests), and CI that runs
-on every push.
+web dashboard, a pytest suite (API tests plus Playwright browser tests), the same API checked
+from Postman and from Java (JUnit 5 + RestAssured), and CI that runs all of it on every push.
 
 Everything here is **fictional**. The system tracks the health of devices, never of patients,
 and holds no patient data of any kind.
@@ -21,6 +21,7 @@ and holds no patient data of any kind.
 | API contract | Status codes (201, 404, 409, 422), input validation, and a FHIR-shaped device view. |
 | Privacy | User devices are stored only locally, survive a restart, and the app works with all outbound network blocked. |
 | Driver port | Any class implementing `DeviceDriver` can replace the simulator without changing the fleet logic. |
+| API from other clients | A Postman collection (14 requests, 20 assertions, run by Newman) and Java tests (JUnit 5 + RestAssured, 10 tests) check the live API from outside Python. |
 | Dashboard (Playwright) | In a real browser: devices load, polling updates badges, an outage shows alerts, recovery clears them, and HTML in a device name is never executed. |
 
 ## Design
@@ -75,6 +76,18 @@ pytest tests/ui                  # add --headed --slowmo 500 to watch it run
 
 Without the `ui` extras, the browser tests are skipped automatically.
 See [docs/PLAYWRIGHT.md](docs/PLAYWRIGHT.md) for how they work.
+
+### Postman and Java API tests
+
+Both run against a live server, so start it first: `uvicorn edgefleet.api:app --port 8000`.
+
+```bash
+npx newman run postman/edgefleet.postman_collection.json   # Postman collection, from the command line
+cd java-tests && mvn test                                   # Java 17+: JUnit 5 + RestAssured
+```
+
+You can also import `postman/edgefleet.postman_collection.json` into the Postman app and use
+the Collection Runner. Set `BASE_URL` to point the Java tests at another address.
 
 ### Try a scenario
 
