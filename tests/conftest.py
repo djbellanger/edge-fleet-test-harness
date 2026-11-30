@@ -6,6 +6,7 @@ so tests never depend on each other or on the real time.
 
 from __future__ import annotations
 
+import importlib.util
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -16,6 +17,9 @@ from edgefleet.drivers import default_drivers
 from edgefleet.fleet import FleetService
 from edgefleet.store import LocalStore
 from edgefleet.thresholds import DEFAULT_THRESHOLDS
+
+# Browser tests need the optional "ui" extras. Skip that folder cleanly without them.
+collect_ignore_glob = [] if importlib.util.find_spec("playwright") else ["ui/*"]
 
 
 class FakeClock:
