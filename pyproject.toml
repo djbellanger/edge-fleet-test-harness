@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "edgefleet"
 version = "0.1.0"
-description = "A local-only smart home simulator with a mock REST API and a pytest test harness."
+description = "Test automation harness for a simulated hospital device fleet: mock REST API, pytest suite and CI."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
